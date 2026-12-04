@@ -111,6 +111,144 @@
     provisionSteps();
   });
 
+  // Übernahme fertig (HX-Trigger vom Job): Gerät aus der Liste der gefundenen Geräte entfernen.
+  // Die Geräteliste lädt sich über hx-trigger="device-adopted from:body" selbst neu.
+  document.body.addEventListener("device-adopted", (event) => {
+    const ip = event.detail && event.detail.ip;
+    const found = document.querySelector("#found");
+    if (!ip || !found) return;
+    found.querySelectorAll("tr[data-candidate]").forEach((row) => {
+      if (row.dataset.candidate === ip) row.remove();
+    });
+    const count = found.querySelector("[data-found-count]");
+    const left = found.querySelectorAll("tr[data-candidate]").length;
+    if (count) count.textContent = String(left);
+    const body = found.querySelector("tbody");
+    if (body && left === 0) {
+      body.innerHTML = '<tr><td colspan="7" class="empty">Alle gefundenen Geräte sind übernommen.</td></tr>';
+    }
+  });
+
+  // Job für ein Gerät erfolgreich (HX-Trigger): Kopf und Inhalt der Gerätedetails neu laden,
+  // damit z. B. Firmware-Version und Zertifikat aktuell sind. Die Job-Meldung in #msg bleibt stehen.
+  document.body.addEventListener("device-changed", async (event) => {
+    const key = event.detail && event.detail.key;
+    const layout = document.querySelector("[data-device-key]");
+    if (!key || !layout || layout.dataset.deviceKey !== key) return;
+    let html;
+    try {
+      const response = await fetch(window.location.href, { headers: { Accept: "text/html" } });
+      if (!response.ok) return;
+      html = await response.text();
+    } catch {
+      return;
+    }
+    const fresh = new DOMParser().parseFromString(html, "text/html");
+    document.querySelectorAll("[data-refresh][id]").forEach((old) => {
+      const next = fresh.getElementById(old.id);
+      if (!next) return;
+      old.replaceWith(next);
+      htmx.process(next);
+      localTimes(next);
+    });
+  });
+
+  // Auswahlliste filtern (z. B. „Gerät austauschen“): alle Suchbegriffe müssen in Text oder Gruppe
+  // (Hersteller) vorkommen. Der erste Treffer wird ausgewählt, wenn die bisherige Auswahl herausfällt.
+  function filterSelect(input) {
+    const select = document.getElementById(input.dataset.filterSelect);
+    if (!select) return;
+    const terms = input.value.toLocaleLowerCase().split(/\s+/).filter(Boolean);
+    let first = null;
+    let hits = 0;
+    select.querySelectorAll("option").forEach((option) => {
+      if (!option.value) return;
+      const group = option.parentElement instanceof HTMLOptGroupElement ? option.parentElement.label : "";
+      const text = `${option.textContent} ${group}`.toLocaleLowerCase();
+      const match = terms.every((term) => text.includes(term));
+      option.hidden = !match;
+      if (match) {
+        hits += 1;
+        first = first || option;
+      }
+    });
+    select.querySelectorAll("optgroup").forEach((group) => {
+      group.hidden = !group.querySelector("option:not([hidden])");
+    });
+    const current = select.selectedOptions[0];
+    if (terms.length && first && (!current || !current.value || current.hidden)) select.value = first.value;
+    const count = document.querySelector(`[data-filter-count="${input.dataset.filterSelect}"]`);
+    if (count) count.textContent = terms.length ? (hits ? `${hits} Treffer` : "Kein Gerät gefunden") : "";
+  }
+  document.addEventListener("input", (event) => {
+    if (event.target instanceof HTMLInputElement && event.target.dataset.filterSelect) filterSelect(event.target);
+  });
+  document.addEventListener("keydown", (event) => {
+    // Enter im Suchfeld schickt das Formular nicht ab, sondern bestätigt nur den Treffer
+    if (event.key === "Enter" && event.target instanceof HTMLInputElement && event.target.dataset.filterSelect) {
+      event.preventDefault();
+      document.getElementById(event.target.dataset.filterSelect)?.focus();
+    }
+  });
+
+  // Passwort: Auge blendet ein/aus (Abruf per htmx nur beim Einblenden), Kopieren holt es per POST
+  document.addEventListener(
+    "click",
+    (event) => {
+      const eye = event.target instanceof Element ? event.target.closest("[data-toggle-password]") : null;
+      if (!eye) return;
+      const shown = document.querySelector(eye.getAttribute("hx-target"));
+      if (shown && shown.childElementCount > 0) {
+        // Schon sichtbar: ausblenden, htmx-Anfrage unterdrücken (Capture-Phase vor dem htmx-Listener)
+        event.stopPropagation();
+        event.preventDefault();
+        shown.replaceChildren();
+        eye.setAttribute("aria-pressed", "false");
+        eye.setAttribute("aria-label", "Passwort anzeigen");
+        eye.title = "Passwort anzeigen";
+      } else {
+        eye.setAttribute("aria-pressed", "true");
+        eye.setAttribute("aria-label", "Passwort ausblenden");
+        eye.title = "Passwort ausblenden";
+      }
+    },
+    true,
+  );
+
+  async function fetchPassword(url) {
+    // POST mit HX-Request wie htmx (Request-Guard); Antwort nicht cachebar
+    const response = await fetch(url, { method: "POST", headers: { "HX-Request": "true" }, cache: "no-store" });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const doc = new DOMParser().parseFromString(await response.text(), "text/html");
+    const code = doc.querySelector("code.secret");
+    if (!code) throw new Error((doc.body.textContent || "").trim() || "kein Passwort");
+    return code.textContent.trim();
+  }
+
+  function flash(button, text, ok) {
+    const label = button.getAttribute("aria-label");
+    button.classList.add(ok ? "done" : "failed");
+    button.setAttribute("aria-label", text);
+    button.title = text;
+    setTimeout(() => {
+      button.classList.remove("done", "failed");
+      button.setAttribute("aria-label", label);
+      button.title = label === "Passwort kopieren" ? "Passwort in die Zwischenablage kopieren" : label;
+    }, 1500);
+  }
+
+  document.addEventListener("click", async (event) => {
+    const button = event.target instanceof Element ? event.target.closest("[data-copy-password]") : null;
+    if (!button) return;
+    try {
+      const password = await fetchPassword(button.getAttribute("data-copy-password"));
+      await navigator.clipboard.writeText(password);
+      flash(button, "Kopiert", true);
+    } catch (err) {
+      flash(button, "Kopieren fehlgeschlagen: " + err.message, false);
+    }
+  });
+
   // Kleine Bedienhelfer: Kopieren, Liste schließen, Ansicht neu laden
   document.addEventListener("click", (event) => {
     const el = event.target instanceof Element ? event.target.closest("[data-copy],[data-dismiss],[data-reload]") : null;

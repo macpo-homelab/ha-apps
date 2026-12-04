@@ -50,6 +50,7 @@ class Reservation:
     hw_address: str
     hostname: str
     description: str = ""
+    client_id: str = ""  # DHCP-Client-ID (Option 61), alternativ zur MAC
 
 
 @dataclass(frozen=True)
@@ -157,6 +158,7 @@ class OPNsenseClient:
                 hw_address=r.get("hw_address", "").lower(),
                 hostname=r.get("hostname", ""),
                 description=r.get("description", ""),
+                client_id=str(r.get("client_id") or "").lower(),
             )
             for r in await self._search("kea/dhcpv4/search_reservation")
         ]
@@ -189,6 +191,12 @@ class OPNsenseClient:
             }
         }
         self._check_saved(await self._call("POST", f"kea/dhcpv4/set_reservation/{uuid}", body), "Reservierung ändern")
+
+    async def kea_del_reservation(self, uuid: str) -> None:
+        """Reservierung löschen (Muster wie trust/cert/del; an echter OPNsense noch zu verifizieren)."""
+        data = await self._call("POST", f"kea/dhcpv4/del_reservation/{uuid}", {})
+        if data.get("result") != "deleted":
+            raise OPNsenseError(f"Reservierung {uuid} konnte nicht gelöscht werden: {data}")
 
     async def kea_reconfigure(self) -> None:
         data = await self._call("POST", "kea/service/reconfigure", {})
