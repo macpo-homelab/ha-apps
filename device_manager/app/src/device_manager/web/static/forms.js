@@ -191,6 +191,61 @@
     }
   });
 
+  // Gerät austauschen: Zuordnung und Einstufung „wichtig“ sofort im Browser prüfen, ohne die Vorschau neu zu laden.
+  // Wichtige Entitäten ohne Partner sperren den Start (abwählbar, dann wie Diagnose-Entitäten), bewusst entfallende
+  // werden gezählt, eine doppelt gewählte neue Entität sperrt den Start. Der Server plant beim Start neu und prüft.
+  function checkMapping(form) {
+    const section = form.closest(".replace-preview");
+    if (!section) return;
+    const rows = Array.from(form.querySelectorAll("tbody tr"));
+    const selects = Array.from(form.querySelectorAll("select"));
+    const counts = new Map();
+    selects.forEach((s) => s.value && counts.set(s.value, (counts.get(s.value) || 0) + 1));
+    let missing = 0;
+    let dropped = 0;
+    let duplicate = false;
+    rows.forEach((row) => {
+      const box = row.querySelector("input[data-important]");
+      const required = Boolean(box && box.checked);
+      row.toggleAttribute("data-required", required);
+      row.classList.toggle("important", required);
+      const select = row.querySelector("select");
+      const twice = Boolean(select && select.value && select.value !== "?") && counts.get(select.value) > 1;
+      if (select) select.setAttribute("aria-invalid", String(twice));
+      const lacking = required && (!select || select.value === "?"); // kein (freier) Partner
+      if (lacking) missing += 1;
+      if (required && select && select.value === "") dropped += 1;
+      duplicate = duplicate || twice;
+      row.classList.toggle("missing", lacking || twice);
+    });
+    const note = (name, count) => {
+      const el = section.querySelector(`[data-mapping-${name}]`);
+      if (!el) return;
+      el.hidden = !count;
+      const number = el.querySelector("[data-count]");
+      if (number) number.textContent = String(count);
+    };
+    note("missing", missing);
+    note("dropped", dropped);
+    note("duplicate", duplicate ? 1 : 0);
+    const button = section.querySelector("[data-run-button]");
+    if (button) {
+      const blocked = missing > 0 || duplicate;
+      button.hidden = blocked;
+      button.disabled = blocked;
+      section.querySelector("[data-run-hint]").hidden = blocked;
+      section.querySelector("[data-run-blocked]").hidden = !blocked;
+    }
+  }
+  document.addEventListener("change", (event) => {
+    const el = event.target;
+    const form = el instanceof HTMLSelectElement || el instanceof HTMLInputElement ? el.closest("form[data-mapping]") : null;
+    if (form) checkMapping(form);
+  });
+  document.addEventListener("htmx:load", (event) => {
+    event.detail.elt.querySelectorAll("form[data-mapping]").forEach(checkMapping);
+  });
+
   // Passwort: Auge blendet ein/aus (Abruf per htmx nur beim Einblenden), Kopieren holt es per POST
   document.addEventListener(
     "click",
