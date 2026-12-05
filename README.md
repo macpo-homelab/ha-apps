@@ -1,19 +1,19 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/macpo-homelab/.github/main/profile/macpo-homelab-logo-dunkel.png" width="140" alt="macpo-homelab Logo">
+  <img src="https://raw.githubusercontent.com/macpo-homelab/.github/main/profile/macpo-homelab-logo-dunkel.png" width="240" alt="macpo-homelab Logo">
 </p>
 <p align="center">
-  Blueprints und Apps für <b>Home Assistant</b> aus meinem privaten Smart Home, zum Herunterladen und Mitbenutzen.
+  Blueprints and apps for <b>Home Assistant</b> from my personal smart home, available for download and shared use.
 </p>
 
 ---
 
-In den Erweiterungen [ha-apps](https://github.com/macpo-homelab/ha-apps) ist unter anderem der Device Manager für die Einrichtung und Wartung von unter anderem Shellys enthalten, die ich vor allem für Rollläden im Einsatz habe.
+The [ha-apps](https://github.com/macpo-homelab/ha-apps) include, among other things, the Device Manager for setting up and maintaining devices such as Shellys, which I primarily use for roller shutters.
 
-[![Repository hinzufügen](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fmacpo-homelab%2Fha-apps)
+[![Add Repository](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fmacpo-homelab%2Fha-apps)
 
 ---
 
-Wenn es Dir gefällt und/oder Zeit oder Nerve erspart hat, lass gerne ein ⭐ für das Repository da und unterstütze mich...
+If you like it and/or it saved you time or hassle, feel free to leave a ⭐ for the repository and support me...
 
 <p align="center">
   <a href="https://github.com/sponsors/macpo">
@@ -25,8 +25,8 @@ Wenn es Dir gefällt und/oder Zeit oder Nerve erspart hat, lass gerne ein ⭐ f�
   </a>
 </p>
 
-<p align="center"><sub>Mit ☕ und viel YAML gebaut in meinem Homelab.</sub></p>
+<p align="center"><sub>Built with ☕ and lots of YAML in my home lab</sub></p>
 
 ---
 
-<sub>Die Projekte stehen, soweit nicht anders angegeben, unter der MIT-Lizenz. Sie sind unabhängig und nicht mit Shelly Group, Nabu Casa / Home Assistant oder Deciso / OPNsense verbunden. Alle Marken gehören ihren Inhabern.</sub>
+<sub>Unless otherwise noted, the projects are licensed under the MIT License. They are independent and not affiliated with Shelly Group, Nabu Casa / Home Assistant, or Deciso / OPNsense. All trademarks are the property of their respective owners.</sub>
